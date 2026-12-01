@@ -22,8 +22,7 @@ Run every command from this folder unless it says otherwise; paths in the config
 | `configs/train_0.6b.yaml` | the same for the 0.6B model |
 | `requirements-data.txt` | the data-preparation environment (plus Java 21 for pyserini) |
 | `tests/smoke_data.sh` | CPU smoke test of data preparation |
-| `CONTAINMENT.md` | was the CPT corpus already in ClimbMix? The containment audit and its results |
-| `containment/` | the audit's code and its per-source result tables |
+| `containment/` | was the CPT corpus already in ClimbMix? The containment audit: report, code and results |
 
 Generated, not committed: `work/` (caches, checkpoints) and `data/` (mixes).
 
