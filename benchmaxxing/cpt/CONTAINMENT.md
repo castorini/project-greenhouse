@@ -28,7 +28,7 @@ and every number after CPT is **corpus-aware** (nDCG@10, BM25 top-100).
   0.1776 → 0.1718 (p = 0.24).
 - **Caveat:** the 0.6B CPT moved the weights about ten times less than the 3B CPT (relative L2 0.32% vs. 3–4%).
 
-## 2. How containment is measured
+## 2. What is measured
 
 - **Pieces.** The mix is rebuilt from this folder's `prepare_data.py` and `configs/data.yaml` with its own planning
   functions and seed: **26,881,332 trained pieces** (3 groups × 1,090,482,648 tokens; MS MARCO v2 at 0.133 of a pass)
@@ -38,27 +38,66 @@ and every number after CPT is **corpus-aware** (nDCG@10, BM25 top-100).
 - **Word 5-grams.** Lowercase the text; every run of characters other than a–z and 0–9 separates words; every 5
   consecutive words form a 5-gram. Each text is reduced to its *set* of distinct 5-grams (a 100-word passage has 96).
 - **Hashing.** Each word is hashed with xxh64 (64 bits); a 5-gram's hash is the splitmix64 finalizer of
-  Σ h(wᵢ)·P^(4−i) mod 2^64, P = 0x100000001B3 — the function used to deduplicate ClimbMix, applied to both sides. With
-  1.35B distinct CPT 5-grams against 267B (document, 5-gram) pairs in ClimbMix, about 20 chance collisions are
-  expected, against 45 billion real matches.
+  Σ h(wᵢ)·P^(4−i) mod 2^64, P = 0x100000001B3 — the function used to deduplicate ClimbMix, applied to both sides.
 - **Containment** of piece u in ClimbMix document d: C(u, d) = |S(u) ∩ S(d)| / |S(u)|, the share of the piece's
-  5-grams found in that one document. Extra text in d does not lower it; order is not required (§3 checks contiguity).
+  5-grams found in that one document. Extra text in d does not lower it; order is not required (§4 checks contiguity).
   A piece's score is its maximum over all 553,240,576 ClimbMix documents, exact at or above 50%, else "< 50%".
-- **Narrowing the search to the rarest 5-grams (prefix filter).** First count, for every CPT 5-gram, how many ClimbMix
-  documents contain it. A document holding ≥ 50% of a piece's n 5-grams misses at most ⌊n/2⌋ of them, so it must
-  contain at least one of *any* ⌊n/2⌋ + 1 of them. Each piece is therefore indexed only under its **⌊n/2⌋ + 1 rarest
-  5-grams** (in the fewest ClimbMix documents; a 96-gram piece under its 49 rarest). Only documents containing one of
-  those become candidates, and each candidate's overlap is counted exactly by merging the two sorted 5-gram lists.
-  No document at ≥ 50% can be missed. This made 10.6B candidate checks instead of 2 × 10^16 piece–document pairs; 15.0M
-  of the 35.7M audited pieces needed none, because their rarest ⌊n/2⌋ + 1 5-grams occur nowhere in ClimbMix.
 - **Shards each model saw**, from the data-loader state of the released checkpoints: 3B shards 0–5,948, 0.6B 0–6,028,
   of 6,543 (the boundary shard counted as unseen; 6,542 is the validation shard).
-- **Checks.** A planted corpus (458 pieces, all three views) matches a brute-force reference. On real data, 900 pieces
-  (random; paired by the join; and near misses, ≥ 80% of 5-grams somewhere in ClimbMix but no document at 50%) were
-  recounted against all 252,928 documents of three shards with raw word tuples, no hashing and no filter: 979 pairs,
-  **0 differences**.
 
-## 3. Results
+## 3. The algorithm
+
+ClimbMix's text is read once; after that everything compares 64-bit numbers. Each piece keeps its **full** 5-gram set,
+which the exact count needs; only its lookup **keys** are its rarest 5-grams, and rarity is measured in ClimbMix, so
+ClimbMix is scanned before the keys are chosen.
+
+1. **CPT table** (`ct1`). All distinct 5-gram hashes of all pieces form one sorted table, **G**: 1.35B numbers,
+   10.8 GB. Each piece is stored as the sorted list of its 5-grams' positions in G (2.28B entries in all).
+2. **One pass over ClimbMix** (`ct2`). Every document is reduced to its 5-gram hashes with the same function, and
+   each hash is looked up in G (a table over the hash's top 28 bits jumps to a short slice of G). Only the hashes
+   found in G are kept, as the document's sorted list of positions in G: its **hits**. Dropping the rest loses
+   nothing, since a 5-gram in no CPT piece cannot count toward any piece. Summed over all documents, ClimbMix has 267B
+   5-grams (a 5-gram in 1,000 documents counts 1,000 times); 45B of them (17%) are hits, mostly common phrases such as
+   "one of the most", so this share is not containment. Stored as 4-byte positions, the hits take 171 GB. This is the
+   only time ClimbMix text is read (`ct5` reopens only each piece's best document).
+3. **Rarity** (`ct2b`). From the hits: how many ClimbMix documents contain each CPT 5-gram. 568M of the 1.35B occur in
+   at least one document.
+4. **Keys and index** (`ct3 --stage index`). A piece with n 5-grams takes its **⌊n/2⌋ + 1 rarest** as keys (a 96-gram
+   piece, its 49 rarest). The index maps each key to the pieces that use it: 344M entries. Keys found in no ClimbMix
+   document are left out, since they can match nothing. A piece none of whose keys occur in ClimbMix is below 50% in
+   every document already: 15.0M of the 35.7M audited.
+5. **Join, document by document** (`ct3 --stage join`). Walk the document's hits and look each up in the index: every
+   piece reached is a **candidate**, once per document. For each candidate, count the exact overlap by merging the
+   piece's full sorted list with the document's sorted hits (both are positions in G: one linear pass), and record
+   (piece, document, count) if the count reaches n − ⌊n/2⌋, i.e. 50%. Over ClimbMix: 10.6B candidates and 1.17B
+   recorded pairs, in 20 minutes on 16 cores, instead of 2 × 10^16 piece–document comparisons.
+6. **Best document** (`ct4`). Each piece's score is its highest count / n over the recorded pairs, computed three
+   times: over all shards, the 3B's shards and the 0.6B's shards. `ct5` then checks whether each piece at ≥ 90% is one
+   unbroken copy in that document.
+
+**Why the result is exact.**
+- **Counting against the hits is counting against the document.** Every 5-gram of a piece is in G, so every 5-gram it
+  shares with a document survives step 2.
+- **No document at ≥ 50% is missed.** Such a document lacks at most ⌊n/2⌋ of the piece's 5-grams, so it cannot lack
+  all ⌊n/2⌋ + 1 keys: it holds one and becomes a candidate. With n = 10, there are 6 keys; a document needs 5 of the
+  10 5-grams, so it lacks at most 5 and holds at least one key.
+- **Choosing the rarest keys changes only the cost.** Any ⌊n/2⌋ + 1 of a piece's 5-grams would give the same pairs,
+  but a common key (in millions of documents) would make all of them candidates; a rare one makes a handful.
+- **Hash collisions are negligible.** 1.35B CPT hashes against 267B document 5-grams give about 20 chance matches,
+  against 45B real ones.
+
+**Checks.** A planted corpus (458 pieces, all three views) matches a brute-force reference. On real data, 900 pieces
+(random; paired by the join; and near misses, ≥ 80% of 5-grams somewhere in ClimbMix but no document at 50%) were
+recounted against all 252,928 documents of three shards from raw word tuples, with no hashing, no G and no keys:
+979 pairs, **0 differences**.
+
+**Reusing it for another CPT corpus.** The hits are positions in *this* corpus's G, and ClimbMix's own 5-gram hashes
+are not stored (267B × 8 bytes ≈ 2.1 TB). A different CPT corpus therefore needs step 2 again (about 7 hours on 16
+cores, reading ClimbMix's 600 GB of text), unless all its pieces are among the 35.7M audited here: then the saved hits
+can be remapped to its table (not implemented) and only steps 3–6 rerun (about 4 hours, plus 1.5 for `ct5`). Several
+candidate corpora can share one pass by taking the union of their 5-grams as G.
+
+## 4. Results
 
 Share of CPT training pieces whose best ClimbMix document (in a shard the 3B trained on) contains them at each level.
 Cumulative columns; the last column weights by tokens × times trained in the CPT run.
@@ -93,7 +132,7 @@ Cumulative columns; the last column weights by tokens × times trained in the CP
 ClimbMix document contains even half of. Prior exposure accounts for at most about a quarter of the CPT data, so it is
 not, on its own, why CPT did not help; this audit does not say what is.
 
-## 4. Code and reproduction
+## 5. Code and reproduction
 
 [`containment/`](containment/) holds the audit; per-source tables and run statistics are in
 [`containment/results/`](containment/results/). From this folder, with `containment/requirements.txt`:
