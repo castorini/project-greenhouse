@@ -35,14 +35,21 @@ the BM25 top 100; the rerankers trained after CPT are corpus-aware.
   SciFact (+0.0065, p = 0.022), where 0.6 would be expected by chance (no multiple-comparison correction). At 0.6B, no
   collection moves by more than 0.0063 and none is significant (all p ≥ 0.19).
 
-**Base models.** Only the 3B base model was evaluated before and after CPT; the 0.6B base model was not evaluated
-after CPT.
+**Base models.** Both base models were evaluated before and after CPT with the same code: CORE (22 tasks, nanochat's
+`base_eval`, every example) and MMLU (14,042 questions) and MMLU-Pro (12,032 questions) through lm-eval 0.4.9.
 
-| Benchmark (3B) | Before CPT | After CPT | p |
-|---|---:|---:|---:|
-| CORE | 0.4502 | 0.4498 | 0.93 |
-| MMLU | 0.4927 | 0.4899 | 0.64 |
-| MMLU-Pro | 0.1776 | 0.1718 | 0.24 |
+| Benchmark | 3B, before CPT | 3B, after CPT | p | 0.6B, before CPT | 0.6B, after CPT | p |
+|---|---:|---:|---:|---:|---:|---:|
+| CORE | 0.4502 | 0.4498 | 0.93 | 0.3326 | 0.3315 | 0.82 |
+| MMLU | 0.4927 | 0.4899 | 0.64 | 0.3531 | 0.3365 | 0.003 |
+| MMLU-Pro | 0.1776 | 0.1718 | 0.24 | 0.1243 | 0.1257 | 0.76 |
+
+- **Tests.** CORE: paired t-test over the 22 tasks' centered accuracies. MMLU and MMLU-Pro: two-proportion z-test on
+  accuracy. It ignores that both models answer the same questions, so its p-values are, if anything, too large. The
+  CORE runs before and after CPT used different GPU models (3B: H200, then RTX 6000 Ada; 0.6B: H200, then RTX PRO
+  6000 Blackwell).
+- **Result.** The one significant change is the 0.6B model's MMLU, down 1.7 points. Its CORE and MMLU-Pro do not
+  move, and neither does any 3B benchmark.
 
 The two CPT runs also differ in how far they moved the weights: the relative L2 distance from the base model is 3–4%
 for the 3B model and 0.32% for the 0.6B model, about ten times less.
