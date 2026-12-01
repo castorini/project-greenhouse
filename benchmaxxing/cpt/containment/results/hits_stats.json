@@ -1,0 +1,11 @@
+{
+  "shards": 6543,
+  "rows": 553240576,
+  "no_grams": 508697,
+  "grams": 266728821755,
+  "hits": 45084289302,
+  "docs_with_hits": 547485161,
+  "seconds": 386360.37999999966,
+  "distinct_cpt_grams": 1350888061,
+  "cpt_grams_in_climbmix": 568451496
+}

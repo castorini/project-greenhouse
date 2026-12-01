@@ -1,0 +1,9 @@
+{
+  "T": 0.5,
+  "pieces": 35729676,
+  "postings": 343635913,
+  "candidate_generations": 10587343624,
+  "pieces_prefix_absent": 15003617,
+  "pieces_no_grams": 6359,
+  "seconds": 970.7
+}

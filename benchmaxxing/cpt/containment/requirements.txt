@@ -1,0 +1,8 @@
+# The containment audit (containment/*.py). Stage 1 also imports ../prepare_data.py; build_corpus.py needs
+# ../requirements-data.txt (ir_datasets, pyserini, Java 21) like prepare_data.py itself.
+# Tested with numpy 1.24.3, numba 0.57.1, xxhash 2.0.2, pyarrow 11.0.0, pyyaml 6.0.
+numpy
+numba
+xxhash
+pyarrow
+pyyaml

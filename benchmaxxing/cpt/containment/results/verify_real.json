@@ -1,0 +1,11 @@
+{
+  "shards": [
+    17,
+    3100,
+    6000
+  ],
+  "documents": 252928,
+  "pieces": 900,
+  "reference_pairs": 979,
+  "errors": 0
+}
