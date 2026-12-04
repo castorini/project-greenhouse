@@ -30,7 +30,7 @@ Every other RLHN-680K subset is already entirely in RLHN-250K.
 - **Trues.** Every positive of every query: 1,106,089 documents. The mix trains each one 4 times.
 - **Falses.** Per query, 4 negatives per positive, drawn at random (seed 17) from its RLHN hard negatives, or all of
   its negatives if it has fewer: 3,974,861 documents. The mix trains each one once.
-- **Balance as trained.** About 4.4M true and 4.0M false documents (53% / 47%). The falses fall short of 4 × the
+- **Balance as trained.** 4,414,028 true and 3,972,404 false documents (53% / 47%). The falses fall short of 4 × the
   trues only because some queries have fewer than 4 negatives per positive.
 
 | Subset | Queries | Trues (× 4 in training) | Falses (× 1) |
@@ -67,13 +67,11 @@ Relevant: true
 
 | | |
 |---|---|
-| trues | 1,103,507 documents after 582 exact duplicates and 2,000 held out; 128.3M tokens a pass, 513.4M over 4 passes |
-| falses | about 3.97M documents after duplicates and 2,000 held out; about 457M tokens |
-| ClimbMix replay | about 323M tokens (25% of training tokens, as in the corpus CPT) |
-| training tokens | about 1.29B |
-| one pass | about 1,170 steps of 2^20 tokens (the corpus CPT: 3,960) |
-
-The figures marked "about" are estimates from the true source; `prepare_data.py` prints the exact ones.
+| trues | 1,103,507 documents after 582 exact duplicates and 2,000 held out; 128,345,044 tokens a pass, 513,380,176 over 4 passes |
+| falses | 3,972,404 documents after 457 exact duplicates and 2,000 held out; 444,345,658 tokens |
+| ClimbMix replay | 319,244,304 tokens from 6 shards (25% of training tokens, as in the corpus CPT) |
+| training tokens | 1,276,970,138, in 13 shards plus nanochat's validation shard |
+| one pass | 1,156 steps of 2^20 tokens (the corpus CPT: 3,960) |
 
 - **Order.** The 4 passes over the trues run one after another, each spread over a quarter of the run and interleaved
   with the falses and the replay.
@@ -112,26 +110,32 @@ RAYON_NUM_THREADS=8 .venv-data/bin/python supervised/build_prompts.py   # -> wor
 
 - **`build_prompts.py`** took about 15 minutes with 8 tokenizer threads. It writes about 810 MB:
   `rlhn_true.jsonl.gz`, `rlhn_false.jsonl.gz` and `rlhn_prompts.stats.json`.
-- **`prepare_data.py`** downloads the ClimbMix shards it needs for the replay. It writes `data/rlhn_mix/`:
+- **`prepare_data.py`** took about 10 minutes, including the download of 6 ClimbMix shards for the replay. It writes
+  `data/rlhn_mix/` (3.2 GB):
   - `train/`;
   - `heldout_corpus/`: 4,000 held-out prompts, 2,000 true and 2,000 false;
   - `seen_corpus/` and `heldout_replay/`;
   - `manifest.json`.
 
-  At the end it prints `num-iterations: N` for one pass. Use that N in §4.
-- **`check_mix.py`** checks the build against [`expected.json`](expected.json), and also checks it on its own:
-  - **Against `expected.json`:** the prompt statistics (every count above), and the SHA-256 of each prompt file's
-    uncompressed content. Equal hashes mean your prompts are exactly the reference prompts.
-  - **On its own:** every prompt document in the training shards arrived whole and carries its file's label; the
-    trues appear 4 times and the falses once (passes × documents); no held-out prompt was trained on.
-  - **Printed:** the `num-iterations` for one pass.
+  At the end it prints `num-iterations: 1156`, the value in the training configs.
+- **`check_mix.py`** checks the build against [`expected.json`](expected.json), the reference build:
+  - the prompt statistics (every count above), and the SHA-256 of each prompt file's uncompressed content;
+  - the manifest's totals and per-source counts;
+  - that every prompt document in the training shards arrived whole and carries its file's label, with the trues 4
+    times and the falses once (4,414,028 and 3,972,404);
+  - that no held-out prompt was trained on.
 
-  `expected.json` holds no mix-level reference (manifest totals, shard hashes): this version was handed off before
-  the reference mix finished building. If any check fails, stop and report it; do not train on a mix that differs.
+  It also reports whether the shard SHA-256s match the reference build. They do only with the same pyarrow version,
+  26.0.1. If any check fails, stop and report it; do not train on a mix that differs.
 
-**If you were given the built data** as a tar file (`rlhn_mix.tar`, with a `.sha256` next to it), skip the two
-build commands. Check the tar's SHA-256, extract it in `benchmaxxing/cpt/` (it holds `data/rlhn_mix/` and
-`work/rlhn/`), and run `check_mix.py`.
+**If you were given the built data** as `rlhn_mix.tar` (4.2 GB), skip the two build commands:
+
+```bash
+sha256sum path/to/rlhn_mix.tar   # 96551d9dae0d9dc2e91e4ee6e90bdec73e2e7a2f954b01838aeb95a6d0e9373e
+tar -xf path/to/rlhn_mix.tar     # from benchmaxxing/cpt/: data/rlhn_mix/ and the work/rlhn/ prompt files
+```
+
+Then run `check_mix.py` as above.
 
 ## 4. Train
 
@@ -139,9 +143,8 @@ build commands. Check the tar's SHA-256, extract it in `benchmaxxing/cpt/` (it h
 marked `CHANGED`:
 - the data directory (`data/rlhn_mix/train`);
 - the model tag;
-- **`num-iterations`: one pass.** The configs hold an estimate, 1150. Before training, set it in both configs to the
-  N that `prepare_data.py` and `check_mix.py` print.
-- **`warmup-steps`:** 1% of N, rounded (12 for 1150). This keeps the corpus CPT's 1% warmup.
+- `num-iterations: 1156`, one pass;
+- `warmup-steps: 12`, which keeps the corpus CPT's 1% warmup;
 - `eval-every: 100` and `save-every: 250`, to suit the shorter run.
 
 Everything else is as in the corpus CPT: the starting checkpoint, a fresh optimizer, 0.1× the original peak learning
@@ -237,7 +240,7 @@ this run, return all of the following:
   - the training config as run and the exact command line, with the number and type of GPUs and any change from
     §4 and why;
   - the full training log: loss, learning rate and validation bpb per step;
-  - the final checkpoint directory (`model_<N>.pt`, `meta_<N>.json` and the tokenizer);
+  - the final checkpoint directory (`model_001156.pt`, `meta_001156.json` and the tokenizer);
   - the §5 outputs: bpb on the three sets and CORE, before and after (plus MMLU and MMLU-Pro if run);
   - the reranker fine-tuning log, its final checkpoint (stripped with `reranker/tools/strip_optimizer.py`), and
     `eval/results/<tag>*.json` with the run files.
@@ -250,6 +253,6 @@ this run, return all of the following:
 | `configs/data.yaml` | the mix: `../configs/data.yaml` with the true (4 passes) and false (1 pass) sources as its corpus |
 | `configs/train.yaml`, `configs/train_0.6b.yaml` | the CPT runs: the corpus-CPT configs with the data and length changed |
 | `check_mix.py` | checks a build against `expected.json`, and the training shards on their own |
-| `expected.json` | the reference prompt files: their statistics and content SHA-256s |
+| `expected.json` | the reference build: prompt statistics and content SHA-256s, manifest totals, shard counts and hashes |
 
 `work/` and `data/` are git-ignored; never commit a built mix.

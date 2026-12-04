@@ -26,7 +26,7 @@ max-seq-len: 2048
 # batch and length: one pass over the mix
 total-batch-size: 1048576
 device-batch-size: 16                  # sequences per GPU per micro-step, as in pre-training (8 GPUs)
-num-iterations: 1150                   # CHANGED: one pass over the mix, ESTIMATED; set it to what prepare_data.py prints (README §4)
+num-iterations: 1156                   # CHANGED: one pass over the mix (1.28B tokens; prepare_data.py prints it)
 fp8: true                              # FP8 matmuls as in pre-training (H100 or newer)
 
 # learning rate: 0.1 x the original run's peak for every parameter group (its 0.02 / 0.3 / 0.008 / 0.5 times its
@@ -38,7 +38,7 @@ matrix-lr: 0.00141421
 embedding-lr: 0.0212132
 unembedding-lr: 0.00056569
 scalar-lr: 0.0353553
-warmup-steps: 12                       # CHANGED: 1% of num-iterations, as 40 of 3,960 in the corpus CPT
+warmup-steps: 12                       # CHANGED: 1% of the run, as 40 of 3,960 in the corpus CPT
 warmdown-ratio: 0.5
 final-lr-frac: 0.0
 weight-decay: 0.112984                 # the original run's Muon weight-decay amplitude at batch 1M, held at 2M (cosine to 0 over this run)

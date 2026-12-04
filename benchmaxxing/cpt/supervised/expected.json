@@ -1,5 +1,5 @@
 {
- "note": "The reference prompt files of this folder (2026-12): build_prompts.py's statistics and the SHA-256 of each file's uncompressed content. check_mix.py compares a new build with them. No mix-level reference (manifest totals, shard hashes) is recorded: the folder was handed off before the reference mix finished building.",
+ "note": "The reference build of this folder's data (2026-12). check_mix.py compares a new build with it.",
  "pyarrow": "26.0.1",
  "prompts": {
   "stats": {
@@ -25,5 +25,68 @@
    "true": "fb73bb3b7707da26e6f1fd1d2814b2585b28ed7af098c9ecb238b334e0f1df8f",
    "false": "6f123442e533cd77f21eb9102d2940c47a7a3e485df58a1608ea6feb783d326e"
   }
+ },
+ "manifest": {
+  "totals": {
+   "corpus_tokens": 957725834,
+   "replay_tokens": 319244304,
+   "train_tokens": 1276970138,
+   "replay_share": 0.2500013857019419,
+   "replay_share_per_shard_min": 0.24996548504763064,
+   "replay_share_per_shard_max": 0.25002462248842744,
+   "train_shards": 13,
+   "num_iterations_one_pass_at_2^20": 1156
+  },
+  "sources": {
+   "rlhn-true": {
+    "read": 1106089,
+    "duplicates": 582,
+    "pieces": 1105507,
+    "heldout_docs": 2000,
+    "train_docs": 1103507,
+    "train_tokens": 128345044,
+    "heldout_tokens": 228750,
+    "passes": 4.0,
+    "tokens_in_mix": 513380176
+   },
+   "rlhn-false": {
+    "read": 3974861,
+    "duplicates": 457,
+    "pieces": 3974404,
+    "heldout_docs": 2000,
+    "train_docs": 3972404,
+    "train_tokens": 444345658,
+    "heldout_tokens": 224136,
+    "passes": 1.0,
+    "tokens_in_mix": 444345658
+   }
+  },
+  "sha256": {
+   "heldout_corpus/shard_00000.parquet": "f7af4f9fe245a74e1dd3b38d5890ad559d877202f24db7906ca3dbbb4c477b98",
+   "heldout_corpus/shard_00001.parquet": "9e3dbd651ab09131650dbc02d6c3d42df1ba9d73e31fa9bff97950920062e76b",
+   "heldout_replay/shard_00000.parquet": "8b82e453b48e0797d47b7f222500f3b55ab4f6c7289e53ba0de086b11d173748",
+   "heldout_replay/shard_00001.parquet": "5d165b2209a0117f7903089b363de0f361fac814aad9a6ef0ed3a7351c913794",
+   "seen_corpus/shard_00000.parquet": "281906060792e014bc7519988ba82da91ae2fac8fd9458da954e6cc9ea67ef2e",
+   "seen_corpus/shard_00001.parquet": "8c6ee841f594c3e166d375c7c1002beac993ff71c3bce2fd666d9f5b683a33c9",
+   "train/shard_00000.parquet": "0d135656ff0dbbba01f44318b9df83c96536935b12914bb09abc9ca2c7079c86",
+   "train/shard_00001.parquet": "784f3d5a69ac2716cf42f1cc3a946f2a598238068c0ffaea931222a9046305b2",
+   "train/shard_00002.parquet": "56f377d4ff1cfbac40b77822dfdf8fd4aa5bb23cc74854dc00fc8daadf934d33",
+   "train/shard_00003.parquet": "7affb4479cc389d5efff42b8dd1bf275f05434029470e80084266e189a986ea8",
+   "train/shard_00004.parquet": "a091925c6bad1a8c41cf4e365e60f0c367d95c0a8f65fad375479277ef28142f",
+   "train/shard_00005.parquet": "c3c5fdc163d10fc1f2e36f25279676a358c5a0464e293ff5b8fdd5d73c4b32b3",
+   "train/shard_00006.parquet": "7aebc306a7042a89d4e801f18a78328206212625719f7a01adba0f1b8083f75d",
+   "train/shard_00007.parquet": "f6216eac6f3698ac6a03257df09b9af1951caf32b85da41d4915ba827b324e17",
+   "train/shard_00008.parquet": "89287cecd27c500d2147545c8b1394738e90f28e016e744d3208918477447e55",
+   "train/shard_00009.parquet": "bb6c528ad109ae904b20f5d48af7ff0f6720b9c1be978cabb175984f6a75b23b",
+   "train/shard_00010.parquet": "00f20dc227d854b7f618c8481e6cc512259eb76bffd019d5db3d4d72835ab256",
+   "train/shard_00011.parquet": "841dfdf02d29aa619a11c13b317f0c0b8309b042b545bee0df8d4694cd23407c",
+   "train/shard_00012.parquet": "c0d6a44cc3678e55ba0c4cb19592ba3771ed69fefc8b8fd13a7aa7f63f623f05",
+   "train/shard_00013.parquet": "c65c58fd1161b2587556a9720c0b6d54b5af74ae8fa2907f5b1de516e2ad4fdd"
+  }
+ },
+ "shards": {
+  "prompt true": 4414028,
+  "prompt false": 3972404,
+  "heldout prompt": 4000
  }
 }
