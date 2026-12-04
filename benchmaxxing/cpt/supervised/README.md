@@ -26,8 +26,21 @@ excluded if 250K contains its `(subset, query_id)` or its query text (lowercased
 
 Every other RLHN-680K subset is already entirely in RLHN-250K.
 
-**Balance.** Each query contributes all its positives and the same number of negatives, drawn at random (seed 17)
-from its RLHN hard negatives. That gives 1,106,089 positives and 1,106,089 negatives.
+**Trues and falses.**
+- **Trues.** Every positive of every query: 1,106,089 documents. The mix trains each one 4 times.
+- **Falses.** Per query, 4 negatives per positive, drawn at random (seed 17) from its RLHN hard negatives, or all of
+  its negatives if it has fewer: 3,974,861 documents. The mix trains each one once.
+- **Balance as trained.** About 4.4M true and 4.0M false documents (53% / 47%). The falses fall short of 4 × the
+  trues only because some queries have fewer than 4 negatives per positive.
+
+| Subset | Queries | Trues (× 4 in training) | Falses (× 1) |
+|---|---:|---:|---:|
+| MS MARCO | 319,772 | 942,814 | 3,324,798 |
+| HotpotQA | 54,408 | 113,394 | 450,593 |
+| NQ | 27,804 | 49,881 | 199,470 |
+| All | 401,984 | 1,106,089 | 3,974,861 |
+
+Two query–passage pairs occur as both a true and a false, because RLHN lists them both ways. They are kept.
 
 **Format.** Each document is exactly the input of the paper's rerankers (prompt `nochat` in
 [`reranker/src/prompt_builder_nc.py`](../../../reranker/src/prompt_builder_nc.py)) followed by the answer:
@@ -49,18 +62,25 @@ Relevant: true
 - **Tokenization.** The reranker tokenizes the prompt in pieces, while the trainer tokenizes each document whole. A
   word right after `Query: ` or `Passage: ` can therefore split differently. The answer token is the same.
 
-**The mix** (`configs/data.yaml`). This is `../configs/data.yaml` with its corpus replaced by this one source:
+**The mix** (`configs/data.yaml`). This is `../configs/data.yaml` with its corpus replaced by two sources:
+`rlhn-true` (`passes: 4`) and `rlhn-false` (`passes: 1`), plus ClimbMix replay at 25% of all training tokens.
 
 | | |
 |---|---|
-| prompt documents trained | 2,209,566 (612 exact duplicates dropped, 2,000 held out) |
-| prompt tokens | 251,264,029 |
-| ClimbMix replay tokens | 83,759,376 (25% of training tokens, as in the corpus CPT; 2 shards) |
-| training tokens | 335,023,405, in 4 shards plus nanochat's validation shard |
-| one pass | 303 steps of 2^20 tokens (the corpus CPT: 3,960) |
+| trues | 1,103,507 documents after 582 exact duplicates and 2,000 held out; 128.3M tokens a pass, 513.4M over 4 passes |
+| falses | about 3.97M documents after duplicates and 2,000 held out; about 457M tokens |
+| ClimbMix replay | about 323M tokens (25% of training tokens, as in the corpus CPT) |
+| training tokens | about 1.29B |
+| one pass | about 1,170 steps of 2^20 tokens (the corpus CPT: 3,960) |
 
+The figures marked "about" are estimates from the true source; `prepare_data.py` prints the exact ones.
+
+- **Order.** The 4 passes over the trues run one after another, each spread over a quarter of the run and interleaved
+  with the falses and the replay.
 - **Same as `../configs/data.yaml`:** the seed, held-out rules and shard layout.
 - **No splitting.** Documents are never split, so every prompt arrives whole.
+- **A first version** trained each prompt once, with one negative per positive. That was 335M tokens, which was judged
+  too small next to the corpus CPT's 4.15B.
 
 **What the data contains.** It uses only RLHN training queries with their judged passages (MS MARCO, HotpotQA and NQ),
 plus ClimbMix. It contains no evaluation queries or judgements, and no BEIR corpus text. The MS MARCO passages come
@@ -85,26 +105,33 @@ Both must report `matches the paper's file`. The builder reads
 ## 3. Build and check the data
 
 ```bash
-.venv-data/bin/python supervised/build_prompts.py                    # -> work/rlhn/rlhn_prompts.jsonl.gz
-.venv-data/bin/python prepare_data.py supervised/configs/data.yaml   # -> data/rlhn_mix
-.venv-data/bin/python supervised/check_mix.py                        # must end with "all checks passed"
+RAYON_NUM_THREADS=8 .venv-data/bin/python supervised/build_prompts.py   # -> work/rlhn/rlhn_{true,false}.jsonl.gz
+.venv-data/bin/python prepare_data.py supervised/configs/data.yaml      # -> data/rlhn_mix
+.venv-data/bin/python supervised/check_mix.py                           # must end with "all checks passed"
 ```
 
-- **`build_prompts.py`** takes about 20 minutes on one CPU and writes about 340 MB. It also writes
-  `work/rlhn/rlhn_prompts.stats.json`.
-- **`prepare_data.py`** takes about 5 minutes. It downloads two ClimbMix shards for the replay and writes
-  `data/rlhn_mix/`: `train/`, `heldout_corpus/` (the 2,000 held-out prompts), `seen_corpus/`, `heldout_replay/` and
-  `manifest.json`. At the end it prints `num-iterations: 303`.
-- **`check_mix.py`** compares the build with [`expected.json`](expected.json), the reference build. It checks:
-  - every count;
-  - the SHA-256 of the prompt file's uncompressed content;
-  - the manifest's totals;
-  - that every prompt document in the training shards is whole and labelled, and that the labels are balanced
-    (1,104,483 true and 1,105,083 false after deduplication and the held-out split);
-  - that no held-out prompt was trained on.
+- **`build_prompts.py`** took about 15 minutes with 8 tokenizer threads. It writes about 810 MB:
+  `rlhn_true.jsonl.gz`, `rlhn_false.jsonl.gz` and `rlhn_prompts.stats.json`.
+- **`prepare_data.py`** downloads the ClimbMix shards it needs for the replay. It writes `data/rlhn_mix/`:
+  - `train/`;
+  - `heldout_corpus/`: 4,000 held-out prompts, 2,000 true and 2,000 false;
+  - `seen_corpus/` and `heldout_replay/`;
+  - `manifest.json`.
 
-  It also reports whether the shard SHA-256s match the reference build. They do only with the same pyarrow version,
-  26.0.1. If a check fails, stop and report it; do not train on a mix that differs.
+  At the end it prints `num-iterations: N` for one pass. Use that N in §4.
+- **`check_mix.py`** checks the build against [`expected.json`](expected.json), and also checks it on its own:
+  - **Against `expected.json`:** the prompt statistics (every count above), and the SHA-256 of each prompt file's
+    uncompressed content. Equal hashes mean your prompts are exactly the reference prompts.
+  - **On its own:** every prompt document in the training shards arrived whole and carries its file's label; the
+    trues appear 4 times and the falses once (passes × documents); no held-out prompt was trained on.
+  - **Printed:** the `num-iterations` for one pass.
+
+  `expected.json` holds no mix-level reference (manifest totals, shard hashes): this version was handed off before
+  the reference mix finished building. If any check fails, stop and report it; do not train on a mix that differs.
+
+**If you were given the built data** as a tar file (`rlhn_mix.tar`, with a `.sha256` next to it), skip the two
+build commands. Check the tar's SHA-256, extract it in `benchmaxxing/cpt/` (it holds `data/rlhn_mix/` and
+`work/rlhn/`), and run `check_mix.py`.
 
 ## 4. Train
 
@@ -112,9 +139,10 @@ Both must report `matches the paper's file`. The builder reads
 marked `CHANGED`:
 - the data directory (`data/rlhn_mix/train`);
 - the model tag;
-- `num-iterations: 303`, one pass;
-- `warmup-steps: 3`, which keeps the corpus CPT's 1% warmup;
-- `eval-every: 50` and `save-every: 100`, to suit the shorter run.
+- **`num-iterations`: one pass.** The configs hold an estimate, 1150. Before training, set it in both configs to the
+  N that `prepare_data.py` and `check_mix.py` print.
+- **`warmup-steps`:** 1% of N, rounded (12 for 1150). This keeps the corpus CPT's 1% warmup.
+- `eval-every: 100` and `save-every: 250`, to suit the shorter run.
 
 Everything else is as in the corpus CPT: the starting checkpoint, a fresh optimizer, 0.1× the original peak learning
 rates, linear decay to 0 over the second half, Muon weight decay, a batch of 2^20 tokens and FP8.
@@ -153,8 +181,8 @@ done
 For the 3B model, use `../../reranker/models/gaggle-nanochat-pretrained-climbmix-20260924` and
 `work/nanochat_base/base_checkpoints/gaggle3b_rlhn_mix`.
 
-- **One GPU, `--split-tokens 98304`.** The held-out prompt sets are small, about 113,000 tokens per shard, so this is
-  6 steps of 16,384 tokens. The parent README's 524,288 would loop over them.
+- **One GPU, `--split-tokens 98304`.** The held-out prompt sets are small, about 4,000 prompts or 450,000 tokens split
+  over two shards, so this is 6 steps of 16,384 tokens. The parent README's 524,288 could loop over them.
 - **Reading the bpb.**
   - `heldout_corpus` is held-out prompts: it should fall.
   - `seen_corpus` is trained prompts: it falls by more, the more the model memorized them.
@@ -209,7 +237,7 @@ this run, return all of the following:
   - the training config as run and the exact command line, with the number and type of GPUs and any change from
     §4 and why;
   - the full training log: loss, learning rate and validation bpb per step;
-  - the final checkpoint directory (`model_000303.pt`, `meta_000303.json` and the tokenizer);
+  - the final checkpoint directory (`model_<N>.pt`, `meta_<N>.json` and the tokenizer);
   - the §5 outputs: bpb on the three sets and CORE, before and after (plus MMLU and MMLU-Pro if run);
   - the reranker fine-tuning log, its final checkpoint (stripped with `reranker/tools/strip_optimizer.py`), and
     `eval/results/<tag>*.json` with the run files.
@@ -218,10 +246,10 @@ this run, return all of the following:
 
 | File | What it is |
 |---|---|
-| `build_prompts.py` | builds the prompt documents from the RLHN files |
-| `configs/data.yaml` | the mix: `../configs/data.yaml` with the prompt source as its corpus |
+| `build_prompts.py` | builds the true and false prompt documents from the RLHN files |
+| `configs/data.yaml` | the mix: `../configs/data.yaml` with the true (4 passes) and false (1 pass) sources as its corpus |
 | `configs/train.yaml`, `configs/train_0.6b.yaml` | the CPT runs: the corpus-CPT configs with the data and length changed |
-| `check_mix.py` | checks a build against `expected.json` |
-| `expected.json` | counts, content hash, manifest totals and shard hashes of the reference build |
+| `check_mix.py` | checks a build against `expected.json`, and the training shards on their own |
+| `expected.json` | the reference prompt files: their statistics and content SHA-256s |
 
 `work/` and `data/` are git-ignored; never commit a built mix.

@@ -1,11 +1,12 @@
-# The supervised CPT mix: ../../configs/data.yaml with its corpus replaced by one source, the reranker's prompts for the
-# RLHN-680K queries not in RLHN-250K, each followed by its answer (build_prompts.py):
+# The supervised CPT mix: ../../configs/data.yaml with its corpus replaced by the reranker's prompts for the RLHN-680K
+# queries not in RLHN-250K, each followed by its answer (build_prompts.py), in two sources:
 #
-#   Query: {query}\nPassage: {passage}\nRelevant: true|false
+#   Query: {query}\nPassage: {passage}\nRelevant: true      every positive, 4 passes
+#   Query: {query}\nPassage: {passage}\nRelevant: false     up to 4 negatives per positive, 1 pass
 #
 # Replay (25% ClimbMix), held-out pieces, seed and shard layout are as in data.yaml. From benchmaxxing/cpt/:
 #
-#   python supervised/build_prompts.py                     # -> work/rlhn/rlhn_prompts.jsonl.gz
+#   python supervised/build_prompts.py                     # -> work/rlhn/rlhn_{true,false}.jsonl.gz
 #   python prepare_data.py supervised/configs/data.yaml    # -> data/rlhn_mix
 name: rlhn_mix
 seed: 17
@@ -16,17 +17,21 @@ format:
   title_separator: "\n\n"
   max_chars: 1000000              # never split: a prompt document must stay whole (the longest is about 650 tokens)
 
-heldout:                          # prompt documents set aside by hash, never trained on
+heldout:                          # prompt documents set aside by hash, never trained on (per source: 2,000 true, 2,000 false)
   fraction: 0.002
   max_docs_per_source: 2000
 
-corpus:
-  - name: rlhn-prompts
+corpus:                           # paths relative to benchmaxxing/cpt/
+  - name: rlhn-true
     group: rlhn
-    source: {type: jsonl, path: work/rlhn/rlhn_prompts.jsonl.gz, id: _id, text: text}   # relative to benchmaxxing/cpt/
+    source: {type: jsonl, path: work/rlhn/rlhn_true.jsonl.gz, id: _id, text: text}
+    passes: 4                     # each positive is trained 4 times, its passes one after another
+  - name: rlhn-false
+    group: rlhn
+    source: {type: jsonl, path: work/rlhn/rlhn_false.jsonl.gz, id: _id, text: text}
     passes: 1
 
-groups:
+groups:                           # one group, so both sources get their full passes
   rlhn: {ratio: 1}
 groups_exclude_ood:
   rlhn: {ratio: 1}

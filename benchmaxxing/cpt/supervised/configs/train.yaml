@@ -24,7 +24,7 @@ max-seq-len: 2048
 # batch and length: one pass over the mix
 total-batch-size: 1048576
 device-batch-size: 8                   # sequences per GPU per micro-step, as in pre-training
-num-iterations: 303                    # CHANGED: one pass over the mix (335M tokens; prepare_data.py prints it)
+num-iterations: 1150                   # CHANGED: one pass over the mix, ESTIMATED; set it to what prepare_data.py prints (README §4)
 fp8: true                              # FP8 matmuls as in pre-training (H100 or newer)
 
 # learning rate: 0.1 x the original run's peak for every parameter group (its 0.02 / 0.3 / 0.008 / 0.5 times its
@@ -35,18 +35,18 @@ matrix-lr: 0.00141421
 embedding-lr: 0.0212132
 unembedding-lr: 0.00056569
 scalar-lr: 0.0353553
-warmup-steps: 3                        # CHANGED: 1% of the run, as 40 of 3,960 in the corpus CPT
+warmup-steps: 12                       # CHANGED: 1% of num-iterations, as 40 of 3,960 in the corpus CPT
 warmdown-ratio: 0.5
 final-lr-frac: 0.0
 weight-decay: 0.021764                 # the original run's Muon weight-decay amplitude (cosine to 0 over this run)
 # weight-decay: 0                      # a pure continuation, without Muon weight decay
 
 # evaluation and checkpoints
-eval-every: 50                         # CHANGED: the run is 303 steps
+eval-every: 100                        # CHANGED: for the shorter run
 eval-tokens: 2097152
 core-metric-every: -1                  # CORE afterwards, with scripts/base_eval.py --checkpoint-dir
 sample-every: -1
-save-every: 100                        # CHANGED: the run is 303 steps
+save-every: 250                        # CHANGED: for the shorter run
 keep-checkpoints: 2
 
 # The 0.6B model: supervised/configs/train_0.6b.yaml.
