@@ -1,0 +1,69 @@
+{
+ "seed": 20261204,
+ "fraction": 0.1,
+ "min_grams": 20,
+ "groups": {
+  "msmarco-v1": {
+   "msmarco-v1": {
+    "times_trained": 2,
+    "pool": 2006448,
+    "threshold": 0.1948,
+    "least": 200672,
+    "trained": 1000,
+    "heldout": 117
+   }
+  },
+  "msmarco-v2": {
+   "msmarco-v2": {
+    "times_trained": 1,
+    "pool": 11064100,
+    "threshold": 0.1698,
+    "least": 1109136,
+    "trained": 1000,
+    "heldout": 142
+   }
+  },
+  "beir": {
+   "trec-covid": {
+    "times_trained": 4,
+    "pool": 105203,
+    "threshold": 0.2151,
+    "least": 10521,
+    "trained": 200,
+    "heldout": 27
+   },
+   "nfcorpus": {
+    "times_trained": 4,
+    "pool": 2166,
+    "threshold": 0.2845,
+    "least": 217,
+    "trained": 200,
+    "heldout": 1
+   },
+   "fiqa": {
+    "times_trained": 4,
+    "pool": 54671,
+    "threshold": 0.2741,
+    "least": 5470,
+    "trained": 200,
+    "heldout": 10
+   },
+   "scidocs": {
+    "times_trained": 4,
+    "pool": 19960,
+    "threshold": 0.2236,
+    "least": 1996,
+    "trained": 200,
+    "heldout": 0
+   },
+   "scifact": {
+    "times_trained": 4,
+    "pool": 3913,
+    "threshold": 0.2258,
+    "least": 393,
+    "trained": 200,
+    "heldout": 2
+   }
+  }
+ }
+}

@@ -1,0 +1,29 @@
+{
+ "note": "The reference prompt files of this folder (2026-12): build_prompts.py's statistics and the SHA-256 of each file's uncompressed content. check_mix.py compares a new build with them. No mix-level reference (manifest totals, shard hashes) is recorded: the folder was handed off before the reference mix finished building.",
+ "pyarrow": "26.0.1",
+ "prompts": {
+  "stats": {
+   "seed": 17,
+   "neg_per_pos": 4,
+   "max_query_len": 128,
+   "max_doc_len": 512,
+   "docs:false": 3974861,
+   "docs:hotpotqa:false": 450593,
+   "docs:hotpotqa:true": 113394,
+   "docs:msmarco_passage:false": 3324798,
+   "docs:msmarco_passage:true": 942814,
+   "docs:nq:false": 199470,
+   "docs:nq:true": 49881,
+   "docs:true": 1106089,
+   "queries": 401984,
+   "queries:hotpotqa": 54408,
+   "queries:msmarco_passage": 319772,
+   "queries:nq": 27804,
+   "rows_680k": 648762
+  },
+  "content_sha256": {
+   "true": "fb73bb3b7707da26e6f1fd1d2814b2585b28ed7af098c9ecb238b334e0f1df8f",
+   "false": "6f123442e533cd77f21eb9102d2940c47a7a3e485df58a1608ea6feb783d326e"
+  }
+ }
+}
