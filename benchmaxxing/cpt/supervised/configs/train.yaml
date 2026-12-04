@@ -1,0 +1,52 @@
+# Supervised CPT of the 3B Gaggle base model on the prompt mix (supervised/configs/data.yaml). This is
+# ../../configs/train.yaml with only the data and the run length changed (marked CHANGED). Run from benchmaxxing/cpt/:
+#
+#   NANOCHAT_BASE_DIR=work/nanochat_base PYTHONPATH=../../pretrain/continue/third_party/nanochat \
+#     torchrun --standalone --nproc_per_node=8 -m scripts.base_train --config supervised/configs/train.yaml
+#
+# Checkpoints, with the model's tokenizer, go to work/nanochat_base/base_checkpoints/gaggle3b_rlhn_mix/; rerunning resumes.
+
+# start from the released checkpoint (from reranker/: bash data_prep/fetch_models.sh gaggle), fresh optimizer; its
+# tokenizer is used
+init-from-dir: ../../reranker/models/gaggle-nanochat-pretrained-climbmix-20260924
+init-from-step: 227158
+data-dir: data/rlhn_mix/train          # CHANGED: the prompt mix
+model-tag: gaggle3b_rlhn_mix           # CHANGED
+auto-resume: true
+
+# architecture: the checkpoint's (d34: 34 layers x 2176, 17 heads of 128); checked against its meta when it is loaded
+depth: 34
+aspect-ratio: 64
+head-dim: 128
+window-pattern: SSSL
+max-seq-len: 2048
+
+# batch and length: one pass over the mix
+total-batch-size: 1048576
+device-batch-size: 8                   # sequences per GPU per micro-step, as in pre-training
+num-iterations: 303                    # CHANGED: one pass over the mix (335M tokens; prepare_data.py prints it)
+fp8: true                              # FP8 matmuls as in pre-training (H100 or newer)
+
+# learning rate: 0.1 x the original run's peak for every parameter group (its 0.02 / 0.3 / 0.008 / 0.5 times its
+# batch factor sqrt(1/2)), used as given (literal-hparams: no rescaling for batch size or horizon); 1% warmup,
+# constant, then linear decay to 0 over the second half
+literal-hparams: true
+matrix-lr: 0.00141421
+embedding-lr: 0.0212132
+unembedding-lr: 0.00056569
+scalar-lr: 0.0353553
+warmup-steps: 3                        # CHANGED: 1% of the run, as 40 of 3,960 in the corpus CPT
+warmdown-ratio: 0.5
+final-lr-frac: 0.0
+weight-decay: 0.021764                 # the original run's Muon weight-decay amplitude (cosine to 0 over this run)
+# weight-decay: 0                      # a pure continuation, without Muon weight decay
+
+# evaluation and checkpoints
+eval-every: 50                         # CHANGED: the run is 303 steps
+eval-tokens: 2097152
+core-metric-every: -1                  # CORE afterwards, with scripts/base_eval.py --checkpoint-dir
+sample-every: -1
+save-every: 100                        # CHANGED: the run is 303 steps
+keep-checkpoints: 2
+
+# The 0.6B model: supervised/configs/train_0.6b.yaml.

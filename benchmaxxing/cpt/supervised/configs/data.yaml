@@ -1,0 +1,49 @@
+# The supervised CPT mix: ../../configs/data.yaml with its corpus replaced by one source, the reranker's prompts for the
+# RLHN-680K queries not in RLHN-250K, each followed by its answer (build_prompts.py):
+#
+#   Query: {query}\nPassage: {passage}\nRelevant: true|false
+#
+# Replay (25% ClimbMix), held-out pieces, seed and shard layout are as in data.yaml. From benchmaxxing/cpt/:
+#
+#   python supervised/build_prompts.py                     # -> work/rlhn/rlhn_prompts.jsonl.gz
+#   python prepare_data.py supervised/configs/data.yaml    # -> data/rlhn_mix
+name: rlhn_mix
+seed: 17
+work_dir: work/rlhn
+tokenizer: {repo: castorini/gaggle-nanochat-pretrained-climbmix-20260924, file: tokenizer.json}
+
+format:
+  title_separator: "\n\n"
+  max_chars: 1000000              # never split: a prompt document must stay whole (the longest is about 650 tokens)
+
+heldout:                          # prompt documents set aside by hash, never trained on
+  fraction: 0.002
+  max_docs_per_source: 2000
+
+corpus:
+  - name: rlhn-prompts
+    group: rlhn
+    source: {type: jsonl, path: work/rlhn/rlhn_prompts.jsonl.gz, id: _id, text: text}   # relative to benchmaxxing/cpt/
+    passes: 1
+
+groups:
+  rlhn: {ratio: 1}
+groups_exclude_ood:
+  rlhn: {ratio: 1}
+exclude_ood: false
+exclude_sources: []
+
+replay:
+  fraction: 0.25                  # replay tokens / all training tokens, as in data.yaml
+  schedule: constant
+  skew: 0.0
+  source:
+    repo: karpathy/climbmix-400b-shuffle
+    file_pattern: "shard_{:05d}.parquet"
+    shards: [0, 5899]
+  heldout_shard: 6542
+  heldout_docs: 4000
+
+output:
+  tokens_per_shard: 100000000
+  row_group_docs: 1024

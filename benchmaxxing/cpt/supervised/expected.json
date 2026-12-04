@@ -1,0 +1,66 @@
+{
+ "note": "The reference build of this folder's data (2026-12). check_mix.py compares a new build with it.",
+ "pyarrow": "26.0.1",
+ "prompts": {
+  "stats": {
+   "seed": 17,
+   "max_query_len": 128,
+   "max_doc_len": 512,
+   "docs:false": 1106089,
+   "docs:hotpotqa:false": 113394,
+   "docs:hotpotqa:true": 113394,
+   "docs:msmarco_passage:false": 942814,
+   "docs:msmarco_passage:true": 942814,
+   "docs:nq:false": 49881,
+   "docs:nq:true": 49881,
+   "docs:true": 1106089,
+   "queries": 401984,
+   "queries:hotpotqa": 54408,
+   "queries:msmarco_passage": 319772,
+   "queries:nq": 27804,
+   "rows_680k": 648762
+  },
+  "content_sha256": "9ce56bda5086e0992ea754e6c84fb74c94cbf6822b13ed9d707ccd5f09df1d13"
+ },
+ "manifest": {
+  "totals": {
+   "corpus_tokens": 251264029,
+   "replay_tokens": 83759376,
+   "train_tokens": 335023405,
+   "replay_share": 0.2500105209067408,
+   "replay_share_per_shard_min": 0.2499835650023009,
+   "replay_share_per_shard_max": 0.2500177873610807,
+   "train_shards": 4,
+   "num_iterations_one_pass_at_2^20": 303
+  },
+  "source": {
+   "read": 2212178,
+   "duplicates": 612,
+   "pieces": 2211566,
+   "heldout_docs": 2000,
+   "train_docs": 2209566,
+   "train_tokens": 251264029,
+   "heldout_tokens": 225961
+  },
+  "sha256": {
+   "heldout_corpus/shard_00000.parquet": "30621fd536829e8323d59e53024b03ea90f0c2dc3072acde41525297fb95dc1f",
+   "heldout_corpus/shard_00001.parquet": "7cc53d8e2d9f1141679f28e6751df8cb0a36d526db37609fc011d8686c7691ed",
+   "heldout_replay/shard_00000.parquet": "27744fa361b4b8140ea508fc28cf0dcab5b2e650c70fa41ca229a19f4e452519",
+   "heldout_replay/shard_00001.parquet": "9b474d65c6e8d2f7280c5741ae86e9f3326ef74992c9aea6e7e462d81fcbd450",
+   "seen_corpus/shard_00000.parquet": "a8f9b7872eb953a97939725ccea5973cd6dc13048cecdcd27004e1be9d76e78f",
+   "seen_corpus/shard_00001.parquet": "361b2bd63a5bccbb8bd6a9355240dfc501d1dc8f9efbfeba9fdccbd85da153ee",
+   "train/shard_00000.parquet": "312311afee01caa492c4cf0a0eb9b898af6f8e8d7c4e8f7aca68dc46a6ad748c",
+   "train/shard_00001.parquet": "eb3c30500ca312f7866014361c87262187dfba17d5649f95bf9ee45e278fbb6c",
+   "train/shard_00002.parquet": "979000f4eb2d0698c44c28c5b783b4e04f7838215517a0353d6f476e3460417f",
+   "train/shard_00003.parquet": "9f3df63215e673ed6b6a7834645511423b16308bce1c05a9f500aa671defb5a7",
+   "train/shard_00004.parquet": "2a12a86b284e4327d34f9150310a40779369bbb2aaa64f7ae643c91fbb516b95"
+  }
+ },
+ "shards": {
+  "prompt true": 1104483,
+  "prompt false": 1105083,
+  "prompt MALFORMED": 0,
+  "replay": 132076,
+  "heldout prompt": 2000
+ }
+}

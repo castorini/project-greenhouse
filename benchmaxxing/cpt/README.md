@@ -24,6 +24,7 @@ Run every command from this folder unless it says otherwise; paths in the config
 | `tests/smoke_data.sh` | CPU smoke test of data preparation |
 | `containment/` | was the CPT corpus already in ClimbMix? The containment audit: report, code and results |
 | `analysis/` | perplexity before and after CPT on pieces not in ClimbMix, trained and held out: report, code and results |
+| `supervised/` | supervised CPT: the reranker's prompts and answers for RLHN queries not in RLHN-250K, instead of corpus text (handoff: data builder, configs, checks) |
 
 Generated, not committed: `work/` (caches, checkpoints) and `data/` (mixes).
 
